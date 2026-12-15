@@ -926,7 +926,7 @@ function askRow(items){if(!dlgOk()){const k=prompt('Plusieurs réponses : numér
   f.querySelector('#bpdgo').addEventListener('click',()=>{const c=f.querySelector('input[name=bpdr]:checked');d.close(c?'r'+c.value:'cancel')})}).then(v=>/^r\d+$/.test(v)?+v.slice(1):0)}
 const arcNm=id=>{const p=(typeof P!='undefined'&&P&&P.id==id)?P:(typeof list!='undefined'?list:[]).find(x=>x.id==id);return p?(((p.nom||'').toUpperCase()+' '+(p.prenom||'')).trim()||'(sans nom)'):''};
 
-const APPV='V19c',APPD='2026-12-14';
+const APPV='V19d',APPD='2026-12-15';
 const $=s=>document.querySelector(s),T0=document.title;
 let LOGO="";
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -946,7 +946,7 @@ const blankP=()=>{try{if(!P||named()||(P.naissance||'').trim()||(P.bilans||[]).l
  if(Object.keys(b).some(k=>!['id','type','f','blocs','ex'].includes(k)&&!emp(b[k]))||(b.blocs||[]).length||(b.ex||[]).length)return false;
  return Object.entries(b.f||{}).every(([k,v])=>k=='date'||k=='atcdV'||k=='ptab'||emp(v))}catch{return false}};let unsaved=false;
 const leave=async()=>!(P&&!named()&&unsaved)||await ask('Continuer sans enregistrer ?\n\nLe patient en cours n\'a pas de nom : il ne sera pas enregistré.',{ok:'Continuer sans enregistrer',danger:1,pt:0});
-async function flush(){if(RO||!timer||!P)return;clearTimeout(timer);timer=0;if(!named()){unsaved=true;st('ℹ Enregistrement automatique dès que le nom du patient est saisi');return}try{P.maj=Date.now();await fsSave(P).catch(()=>{dok=false;dirUI()});await tx('readwrite',s=>s.put(P));unsaved=false;st('✓ Enregistré à '+new Date().toTimeString().slice(0,5));{const i=list.findIndex(p=>p.id==P.id);if(i>=0)list[i]=P;else list.push(P);drawList()}}catch(e){st('⚠ Échec de l\'enregistrement ('+(e&&e.message||e)+') : ouvre le fichier directement dans Chrome ou Edge, pas dans un aperçu.')}}
+async function flush(){if(RO||!timer||!P)return;clearTimeout(timer);timer=0;if(!named()){unsaved=true;st('ℹ Enregistrement automatique dès que le nom du patient est saisi');return}try{P.maj=Date.now();await fsSave(P).catch(()=>{dok=false;dirUI()});await tx('readwrite',s=>s.put(P));unsaved=false;st('✓ Enregistré à '+new Date().toTimeString().slice(0,5));{const i=list.findIndex(p=>p.id==P.id);if(i>=0)list[i]=P;else list.push(P);drawList()}bpEv('saved',{id:P.id})}catch(e){st('⚠ Échec de l\'enregistrement ('+(e&&e.message||e)+') : ouvre le fichier directement dans Chrome ou Edge, pas dans un aperçu.')}}
 function sv(){if(RO)return;clearTimeout(timer);unsaved=true;st(named()?'…':'ℹ Enregistrement automatique dès que le nom du patient est saisi');timer=setTimeout(flush,500)}
 async function saveNow(){if(!P)return;if(!named()){say('Renseigne d\'abord le nom ou le prénom du patient pour pouvoir enregistrer.',{t:'Patient sans nom'});return}timer=timer||setTimeout(()=>{},0);await flush()}
 // ---- Accès aux données par chemin ----
@@ -2618,7 +2618,7 @@ function addBloc(){const a=$('#nb').value;if(!a)return;snap();cur().blocs.push({
 const go=i=>{SV.on=false;SO={};bi=i;dash=false;hist=[];render()};
 function newSuivi(){const l=P.bilans[P.bilans.length-1],n=JSON.parse(JSON.stringify(l));n.id=uid();n.type='suivi';n.f.date=today();n.f.evol='';n.f.bdk='';n.blocs.forEach(b=>(b.endu||[]).forEach(r=>{delete r.img}));n.cp=l.id;n.rm={};rmPrep(n);P.bilans.push(n);bi=P.bilans.length-1;dash=false;SV.on=false;hist=[];render();sv()}
 async function newP(){if(!await leave())return;await flush();SO={};P={id:uid(),nom:'',prenom:'',naissance:'',bilans:[nb('initial')],maj:Date.now()};bi=0;dash=false;hist=[];unsaved=false;SV.on=false;SV.sel=null;render()}
-async function open_(id){if(!await leave())return;ouvMark(id);await flush();SO={};P=list.find(p=>p.id==id);migP(P);unsaved=false;bi=P.bilans.length-1;dash=false;SV.sel=null;{const ls=(P.suivis||[]).filter(s=>!s.br).map(s=>s.date||'').sort().pop(),lb=(P.bilans||[]).map(b=>b.f&&b.f.date||'').sort().pop();SV.on=!!ls&&(!lb||ls>=lb)||!(P.bilans||[]).length;SV.mode='s';SV.tab=ls?'h':'s'}if(SV.on)svPrep();hist=[];render()}
+async function open_(id){if(!await leave())return;ouvMark(id);await flush();SO={};P=list.find(p=>p.id==id);migP(P);unsaved=false;bi=P.bilans.length-1;dash=false;SV.sel=null;{const ls=(P.suivis||[]).filter(s=>!s.br).map(s=>s.date||'').sort().pop(),lb=(P.bilans||[]).map(b=>b.f&&b.f.date||'').sort().pop();SV.on=!!ls&&(!lb||ls>=lb)||!(P.bilans||[]).length;SV.mode='s';SV.tab=ls?'h':'s'}if(SV.on)svPrep();hist=[];render();bpEv('opened',{id:P.id})}
 async function delP(){const nm=String(P.nom||'').trim();if(nm){if(!await askName(nm))return}else if(!await ask('Supprimer définitivement ce patient sans nom ?\n\nSes bilans et ses séances seront supprimés. Cette action est irréversible.',{ok:'Supprimer définitivement',danger:1,pt:0}))return;clearTimeout(timer);timer=0;await tx('readwrite',s=>s.delete(P.id));if(dok&&P.fn)dir.removeEntry(P.fn).catch(()=>{});P=null;await refreshList();home()}
 function dl(o,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
 const b64=u=>{let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(t)},ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
@@ -3189,6 +3189,7 @@ function selfTest(){const E=[],sP=P,sB=bi,sS=JSON.stringify(SO),sH=hist;
   if(typeof blankP!='function')E.push('V15y : blankP absent');
   if(SMOOTH()!='smooth'&&SMOOTH()!='auto')E.push('V15y : SMOOTH invalide')}catch(e){E.push('V15y : '+e.message)}
  try{tipMiss().forEach(m=>E.push('Info-bulle manquante : '+m))}catch(e){E.push('Contrôle info-bulles : '+e.message)}
+ {const BPK=['version','ready','idb','patientId','dirty','flush','adopt','drop','reloadCfg','reload','seances','seanceId','setAppMode','mode','say'];BPK.forEach(k=>{if(!window.bpApp||typeof bpApp[k]!=='function')E.push('Porte NAS (bpApp) : méthode manquante « '+k+' »')})}
  }catch(e){E.push('Autotest interrompu : '+e.message)}finally{P=sP;bi=sB;SO=JSON.parse(sS);hist=sH}
  return E}
 function selfTestUI(){const E=selfTest(),v=$('#ver');if(v){v.textContent=APPV+' du '+fr(APPD)+' · autotest '+(E.length?E.length+' anomalie(s) – voir la console':'OK');v.className=E.length?'ko':'';v.title=E.join('\n')}if(E.length)console.warn('Autotest '+APPV,E);if(/[?&]test/.test(location.search))say(E.length?'Autotest '+APPV+' : '+E.length+' anomalie(s)\n'+E.join('\n'):'Autotest '+APPV+' : OK');return E}
@@ -3805,7 +3806,7 @@ function svHRow(s,S){const ex=(s.items||[]).filter(i=>i.ex&&i.ok!==false).map(i=
  row('Contenu',(s.contenu||'').trim()&&s.cunc!==true?svE(s.contenu.trim()):'');
  row('Exercices',ex.join(''));oth.forEach(([l,h])=>row(l,h));row('Neuro',nl?svE(nl):'');row('Mesures',me.join(' '));row('Ressenti',rs);row('À prévoir',pv.join(' · '));row('Non fait',nf.join(' · '),"Prévu lors d'une séance précédente et pas encore coché « fait » à cette date");
  const j=Math.round((new Date(today()+'T12:00')-new Date((s.date||today())+'T12:00'))/864e5),ago=j==0?"aujourd'hui":j>0?'il y a '+j+' j':'dans '+(-j)+' j',st=s===SV.pend?' <i>(non enregistrée)</i>':s.br?' <i>(brouillon)</i>':'';
- return `<div class="svhw"><button class="svs svhr svhr2${s==S?' on':''}" onclick="svSel('${s.id}')"><span class="svhd"><b>${fr(s.date)}</b>${st}<small>${ago}</small></span><span class="svhg">${R.join('')||'<small>—</small>'}</span></button>${s===SV.pend?'':`<button class="svhx np" title="Supprimer cette séance" onclick="svDelId('${s.id}')">🗑</button>`}</div>`}
+ return `<div class="svhw"><button class="svs svhr svhr2${s==S?' on':''}" data-sid="${s.id}" onclick="svSel('${s.id}')"><span class="svhd"><b>${fr(s.date)}</b>${st}<small>${ago}</small></span><span class="svhg">${R.join('')||'<small>—</small>'}</span></button>${s===SV.pend?'':`<button class="svhx np" title="Supprimer cette séance" onclick="svDelId('${s.id}')">🗑</button>`}</div>`}
 async function svDelId(id){const s=P.suivis.find(x=>x.id==id);if(!s||!await ask('Supprimer la séance du '+fr(s.date)+' ? Cette action est définitive.'))return;P.suivis=P.suivis.filter(x=>x!==s);if(SV.sel==id)SV.sel=null;svPrep();sv();render()}
 function svHist2(S){const srt=[...(svPend()?[svPend()]:[]),...svSorted().slice().reverse()];return `<div class="rw"><button class="btn g" onclick="svNew()">＋ Nouvelle séance</button></div><div class="svhl svhl1">${srt.map(s=>svHRow(s,S)).join('')}</div>${svArchH()}`}
 function svPecDebut(){const d=[...(P.bilans||[]).map(b=>b.f&&b.f.date),...(P.suivis||[]).filter(s=>!s.br).map(s=>s.date)].filter(Boolean).sort();return d[0]||''}
@@ -4453,9 +4454,37 @@ function arcDraw(){const o=document.getElementById('arcm');if(!o)return;const L=
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&document.getElementById('arcm'))arcClose()});
 // ---- Outil ouvert deux fois : le second onglet passe en lecture seule ----
 var RO=false,TABID=Math.random().toString(36).slice(2),TABBC=null;
-function roSet(v){RO=v;document.body.classList.toggle('ro',v);let b=document.getElementById('robn');if(v&&!b){b=document.createElement('div');b.id='robn';b.className='np';b.innerHTML='<b>⚠ L\'outil est déjà ouvert dans un autre onglet ou une autre fenêtre.</b><span>Pour ne pas écraser ce qui y est saisi, cet onglet est en lecture seule : rien n\'y est enregistré.</span><button class="btn" onclick="roTake()">Utiliser cet onglet à la place</button>';document.body.appendChild(b)}if(!v&&b)b.remove()}
+function roSet(v){RO=!!(v||APPRO);document.body.classList.toggle('ro',RO);let b=document.getElementById('robn');if(v&&!b){b=document.createElement('div');b.id='robn';b.className='np';b.innerHTML='<b>⚠ L\'outil est déjà ouvert dans un autre onglet ou une autre fenêtre.</b><span>Pour ne pas écraser ce qui y est saisi, cet onglet est en lecture seule : rien n\'y est enregistré.</span><button class="btn" onclick="roTake()">Utiliser cet onglet à la place</button>';document.body.appendChild(b)}if(!v&&b)b.remove()}
 function tabInit(){try{TABBC=new BroadcastChannel('bilan_suivi_onglet')}catch(e){return}TABBC.onmessage=async e=>{const m=e.data||{};if(m.id==TABID)return;if(m.t=='hello'&&!RO)TABBC.postMessage({t:'here',id:TABID});else if(m.t=='here'&&!RO)roSet(true);else if(m.t=='take'&&!RO){try{await flush()}catch(x){}roSet(true);TABBC.postMessage({t:'taken',id:TABID})}else if(m.t=='taken'&&window.__roTake){window.__roTake=0;await roReload()}};TABBC.postMessage({t:'hello',id:TABID})}
 async function roReload(){roSet(false);try{await svCfgLoad()}catch(e){}await refreshList();if(P){const q=list.find(x=>x.id==P.id);if(q){P=q;migP(P)}render()}}
+/* ---- V19d : porte d'entrée pour le serveur du cabinet (NAS) ----
+ Le module nas-sync.js (dépôt du logiciel, ajouté par le serveur du NAS) n'utilise QUE window.bpApp et les évènements « bp:… » (pas les noms internes).
+ Ne pas renommer ni supprimer ces méthodes sans mettre à jour nas-sync.js et relancer test/e2e_vincent.py (dépôt du serveur).
+ Hors NAS, personne ne les appelle : sans effet sur l'usage habituel.
+ Évènements sur document : bp:opened {id} (patient ouvert), bp:saved {id} (patient enregistré). */
+var APPRO=false,APPG=false;
+function bpEv(n,d){try{document.dispatchEvent(new CustomEvent('bp:'+n,{detail:d||{}}))}catch(e){}}
+window.bpApp={
+ version:()=>APPV,
+ dbName:()=>dbp.then(d=>d.name),               // nom de la base (lu, pas écrit en dur : la version partagée en change)
+ ready:()=>dbp,
+ idb:(m,f,st)=>tx(m,f,st),                       // accès à la base du navigateur (mêmes magasins que l'outil)
+ patientId:()=>P?P.id:null,
+ dirty:id=>!!(P&&(id==null||P.id==id)&&(timer||unsaved)), // saisie pas encore enregistrée
+ flush:()=>flush(),
+ adopt(doc){                                     // dossier reçu d'ailleurs, déjà écrit dans la base : mis à l'écran
+  if(!doc||!doc.id)return false;if(P&&P.id==doc.id&&(timer||unsaved))return false;
+  const i=list.findIndex(x=>x.id==doc.id);if(i>=0)list[i]=doc;else list.push(doc);
+  if(P&&P.id==doc.id){P=doc;migP(P);if(SV.on){try{svPrep()}catch(e){}}render()}else drawList();return true},
+ async drop(id,msg){list=list.filter(x=>x.id!=id);if(P&&P.id==id){clearTimeout(timer);timer=0;unsaved=false;P=null;home();if(msg)say(msg)}else drawList()},
+ async reloadCfg(){try{await svCfgLoad()}catch(e){}},
+ async reload(){try{await svCfgLoad()}catch(e){}await refreshList();if(P){const q=list.find(x=>x.id==P.id);if(q&&!(timer||unsaved)){P=q;migP(P);if(SV.on){try{svPrep()}catch(e){}}render()}}},
+ seances:()=>P&&Array.isArray(P.suivis)?P.suivis:[],
+ seanceId:()=>{try{return SV.on&&SVS()?SVS().id:null}catch(e){return null}},
+ setAppMode(o){o=o||{};APPRO=!!o.ro;APPG=!!o.guest;roSet(!!document.getElementById('robn'))},
+ mode:()=>({ro:RO,appRo:APPRO,guest:APPG}),
+ say:m=>say(m)
+};
 function roTake(){if(!TABBC)return roSet(false);window.__roTake=1;TABBC.postMessage({t:'take',id:TABID});setTimeout(()=>{if(window.__roTake){window.__roTake=0;roReload()}},1500)}
 
 // ===== Version partagée (kine72/bilan-suivi) : profil du kiné, mode d'emploi, code perso facultatif =====
